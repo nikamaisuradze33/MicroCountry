@@ -54,7 +54,7 @@ def get_world():
     return record
 
 
-def _terrain_summary(tiles):
+def terrain_summary(tiles):
     total = int(tiles.size)
     counts = {
         name: int(np.count_nonzero(tiles == tile_id))
@@ -68,22 +68,50 @@ def _terrain_summary(tiles):
     }
 
 
-def create_world(seed=None, width=DEFAULT_WIDTH, height=DEFAULT_HEIGHT):
-    """Generate and persist the world. Refuses to overwrite an existing one."""
+def _validate_dimensions(width, height):
     if width <= 0 or height <= 0:
         raise ValueError("World dimensions must be positive")
 
+
+def _validate_seed(seed):
     if seed is None:
-        # Pick the seed ourselves so a world generated without one can still
-        # be reproduced exactly from the stored value.
+        return None
+
+    seed = int(seed)
+    if seed < 0:
+        raise ValueError("Seed must be a non-negative whole number")
+
+    return seed
+
+
+def build_world(seed=None, width=DEFAULT_WIDTH, height=DEFAULT_HEIGHT):
+    """Generate terrain without touching the database.
+
+    Returns (tiles, info, seed, summary). A missing seed is chosen here so
+    every generated world can be reproduced from its stored seed.
+    """
+    _validate_dimensions(width, height)
+    seed = _validate_seed(seed)
+
+    if seed is None:
         seed = secrets.randbits(31)
-    else:
-        seed = int(seed)
-        if seed < 0:
-            raise ValueError("Seed must be a non-negative whole number")
 
     tiles, info = generate_world(width, height, seed=seed)
-    summary = _terrain_summary(tiles)
+
+    return tiles, info, seed, terrain_summary(tiles)
+
+
+def create_world(seed=None, width=DEFAULT_WIDTH, height=DEFAULT_HEIGHT):
+    """Generate and persist the world. Refuses to overwrite an existing one."""
+    _validate_dimensions(width, height)
+    _validate_seed(seed)
+
+    if world_exists():
+        raise WorldExistsError(
+            "A world already exists; refusing to overwrite it."
+        )
+
+    tiles, info, seed, summary = build_world(seed, width, height)
     simulation_date = peek_simulation_date()
     real_timestamp = datetime.now(timezone.utc).isoformat()
     data_json = json.dumps(

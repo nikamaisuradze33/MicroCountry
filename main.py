@@ -15,7 +15,8 @@ MENU = """
 3. View population statistics
 4. Generate world
 5. View world
-6. Exit
+6. Regenerate world and civilization
+7. Exit
 """
 
 
@@ -126,6 +127,82 @@ def view_world_option():
         print(f"Could not open the world viewer: {error}")
 
 
+def regenerate_option():
+    try:
+        from simulation.regeneration import regenerate_civilization
+        from world.storage import get_world
+    except ImportError as error:
+        print(f"Regeneration is unavailable: {error}")
+        print("Install numpy to enable it.")
+        return
+
+    citizens = population_count()
+    world = get_world()
+
+    print("This will permanently replace:")
+    if world:
+        print(
+            f"  - the world (seed {world['seed']}, "
+            f"{world['width']}x{world['height']})"
+        )
+    else:
+        print("  - the world")
+    if citizens:
+        print(f"  - all {citizens:,} citizens and all political parties")
+    else:
+        print("  - all citizens and political parties")
+    print("The simulation clock and event history are preserved.")
+    print("Citizen IDs continue from the existing sequence and are never reused.")
+    print()
+
+    def read_seed(label):
+        text = input(f"{label} (leave blank for random): ").strip()
+        if not text:
+            return None, True
+        try:
+            return int(text), True
+        except ValueError:
+            print(f"{label} must be a whole number.")
+            return None, False
+
+    world_seed, ok = read_seed("World seed")
+    if not ok:
+        print("Regeneration cancelled.")
+        return
+
+    population_seed, ok = read_seed("Population seed")
+    if not ok:
+        print("Regeneration cancelled.")
+        return
+
+    if input("Type REGENERATE to confirm: ").strip() != "REGENERATE":
+        print("Regeneration cancelled.")
+        return
+
+    try:
+        result = regenerate_civilization(
+            world_seed=world_seed,
+            population_seed=population_seed,
+        )
+    except Exception as error:
+        print(f"Regeneration failed: {error}")
+        return
+
+    world_result = result["world"]
+    population_result = result["population"]
+    print(
+        f"Regenerated {world_result['width']}x{world_result['height']} world "
+        f"(seed {world_result['seed']}, "
+        f"terrain seed {world_result['terrain_seed']}) and "
+        f"{population_result['count']:,} citizens "
+        f"(seed {population_result['seed']})."
+    )
+    print(
+        f"Land coverage: "
+        f"{world_result['summary'].get('land_ratio', 0.0):.1%}"
+    )
+
+
 def main():
     initialize_clock()
 
@@ -200,11 +277,15 @@ def main():
             print()
 
         elif choice == "6":
+            regenerate_option()
+            print()
+
+        elif choice == "7":
             print("Goodbye.")
             break
 
         else:
-            print("Invalid option. Choose 1-6.")
+            print("Invalid option. Choose 1-7.")
             print()
 
 

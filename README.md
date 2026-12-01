@@ -22,11 +22,17 @@ python main.py
 ```
 
 Menu options cover the simulation clock, citizen population generation,
-population statistics, and world generation/viewing.
+population statistics, world generation/viewing, and full civilization
+regeneration.
+
+Regeneration replaces the world, all citizens and all parties atomically.
+The simulation clock and event history are preserved, and citizen IDs are
+never reused.
 
 ## Tests
 
 ```
 python tests\test_citizens.py
 python tests\test_world.py
+python tests\test_regeneration.py
 ```

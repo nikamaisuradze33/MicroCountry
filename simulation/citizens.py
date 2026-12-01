@@ -339,22 +339,50 @@ def _make_citizen(rng, simulation_date):
     )
 
 
+CITIZEN_INSERT_SQL = """
+    INSERT INTO citizens (
+        first_name, last_name, birth_date, gender, occupation,
+        education, monthly_income, wealth, happiness, party_id,
+        is_alive
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+"""
+
+
+def build_population(seed=None, count=POPULATION_SIZE, simulation_date=None):
+    """Build citizen rows without touching the database.
+
+    Returns (rows, seed). Shared by initial generation and full
+    civilization regeneration so both produce identical records.
+    """
+    if count <= 0:
+        raise ValueError("Population size must be positive")
+
+    if simulation_date is None:
+        simulation_date = peek_simulation_date()
+
+    if seed is None:
+        seed = random.SystemRandom().randrange(1, 2**31)
+    else:
+        seed = int(seed)
+
+    rng = random.Random(seed)
+    rows = [_make_citizen(rng, simulation_date) for _ in range(count)]
+
+    return rows, seed
+
+
+def insert_population_rows(db, rows):
+    db.executemany(CITIZEN_INSERT_SQL, rows)
+
+
 def generate_population(seed=None, count=POPULATION_SIZE):
     """Generate and store a new population. Refuses if citizens exist.
 
     Returns {"count": ..., "seed": ...}. The seed is recorded in the events
     table so the exact population can be reproduced.
     """
-    if count <= 0:
-        raise ValueError("Population size must be positive")
-
     simulation_date = peek_simulation_date()
-
-    if seed is None:
-        seed = random.SystemRandom().randrange(1, 2**31)
-
-    rng = random.Random(seed)
-    rows = [_make_citizen(rng, simulation_date) for _ in range(count)]
+    rows, seed = build_population(seed, count, simulation_date)
 
     real_timestamp = datetime.now(timezone.utc).isoformat()
     description = f"Generated initial population of {count} citizens"
@@ -371,13 +399,7 @@ def generate_population(seed=None, count=POPULATION_SIZE):
                 "refusing to generate another one."
             )
 
-        db.executemany("""
-            INSERT INTO citizens (
-                first_name, last_name, birth_date, gender, occupation,
-                education, monthly_income, wealth, happiness, party_id,
-                is_alive
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, rows)
+        insert_population_rows(db, rows)
 
         db.execute("""
             INSERT INTO events (
