@@ -1,0 +1,8 @@
+# Microcountry runtime dependencies
+# Install with: python -m pip install -r requirements.txt
+#
+# The rest of the project uses only the Python standard library.
+# Python 3.10+ is required (numpy 2.x).
+
+numpy>=2.0,<3          # world terrain generation
+pygame-ce>=2.5,<3      # world viewer (imported as "pygame")
