@@ -1,0 +1,212 @@
+from simulation.clock import (
+    initialize_clock,
+    get_simulation_date,
+)
+from simulation.citizens import (
+    PopulationExistsError,
+    generate_population,
+    population_count,
+)
+from simulation.demographics import print_report
+
+MENU = """
+1. View simulation date
+2. Generate initial population
+3. View population statistics
+4. Generate world
+5. View world
+6. Exit
+"""
+
+
+def confirm(prompt):
+    return input(prompt).strip().lower() in ("yes", "y")
+
+
+def generate_world_option():
+    try:
+        from world.storage import (
+            WorldExistsError,
+            create_world,
+            get_world,
+            world_exists,
+        )
+    except ImportError as error:
+        print(f"World generation is unavailable: {error}")
+        print("Install numpy to enable it.")
+        return
+
+    if world_exists():
+        record = get_world()
+        if record is not None:
+            print(
+                f"A world already exists (seed {record['seed']}, "
+                f"{record['width']}x{record['height']}). No action taken."
+            )
+        else:
+            print("A world record was found, but it could not be read.")
+        return
+
+    print("This will generate and save the world for this simulation.")
+    if not confirm("Type 'yes' to confirm: "):
+        print("Generation cancelled.")
+        return
+
+    seed_text = input(
+        "Random seed (leave blank for a random seed): "
+    ).strip()
+    seed = None
+    if seed_text:
+        try:
+            seed = int(seed_text)
+        except ValueError:
+            print("Seed must be a whole number. Generation cancelled.")
+            return
+
+    try:
+        record = create_world(seed=seed)
+    except (ValueError, WorldExistsError) as error:
+        print(error)
+        return
+
+    if record is None:
+        print("The world was generated, but its saved record could not be read.")
+        return
+
+    summary = record["summary"]
+    print(
+        f"Generated {record['width']}x{record['height']} world "
+        f"(seed {record['seed']}, terrain seed {record['terrain_seed']})."
+    )
+    print(f"Land coverage: {summary.get('land_ratio', 0.0):.1%}")
+
+
+def view_world_option():
+    try:
+        from world.storage import (
+            WorldNotFoundError,
+            get_world,
+            load_world,
+            world_exists,
+        )
+    except ImportError as error:
+        print(f"World data is unavailable: {error}")
+        print("Install numpy to enable it.")
+        return
+
+    if not world_exists():
+        print("No world has been generated yet. Choose option 4 first.")
+        return
+
+    record = get_world()
+    if record is None:
+        print("The saved world record could not be read.")
+        return
+
+    summary = record.get("summary", {})
+    print(
+        f"World: {record['width']}x{record['height']}  |  "
+        f"seed {record['seed']}  |  terrain seed {record['terrain_seed']}"
+    )
+    print(f"Land coverage: {summary.get('land_ratio', 0.0):.1%}")
+
+    try:
+        from world.viewer import show_world
+    except ImportError as error:
+        print(f"World viewer unavailable: {error}")
+        print("Install pygame to view the world.")
+        return
+
+    try:
+        tiles, info, _ = load_world()
+        show_world(tiles, info)
+    except WorldNotFoundError as error:
+        print(error)
+    except Exception as error:
+        print(f"Could not open the world viewer: {error}")
+
+
+def main():
+    initialize_clock()
+
+    print("================================")
+    print("       MICROCOUNTRY v0.1")
+    print("================================")
+
+    while True:
+        print(MENU)
+        choice = input("Choose an option: ").strip()
+
+        if choice == "1":
+            simulation_date = get_simulation_date()
+            print(
+                "Simulation date:",
+                simulation_date.strftime("%d %B %Y %H:%M:%S"),
+            )
+            print()
+
+        elif choice == "2":
+            existing = population_count()
+            if existing:
+                print(
+                    f"A population of {existing:,} citizens already exists. "
+                    "No action taken."
+                )
+                print()
+                continue
+
+            print(
+                "This will create 1,000 permanent citizens in "
+                "saves/microcountry.db."
+            )
+            if not confirm("Type 'yes' to confirm: "):
+                print("Generation cancelled.")
+                print()
+                continue
+
+            seed_text = input(
+                "Random seed (leave blank for a random seed): "
+            ).strip()
+            seed = None
+            if seed_text:
+                try:
+                    seed = int(seed_text)
+                except ValueError:
+                    print("Seed must be a whole number. Generation cancelled.")
+                    print()
+                    continue
+
+            try:
+                result = generate_population(seed=seed)
+            except PopulationExistsError as error:
+                print(error)
+            else:
+                print(
+                    f"Generated {result['count']:,} citizens "
+                    f"(seed {result['seed']})."
+                )
+            print()
+
+        elif choice == "3":
+            print_report()
+            print()
+
+        elif choice == "4":
+            generate_world_option()
+            print()
+
+        elif choice == "5":
+            view_world_option()
+            print()
+
+        elif choice == "6":
+            print("Goodbye.")
+            break
+
+        else:
+            print("Invalid option. Choose 1-6.")
+            print()
+
+
+if __name__ == "__main__":
+    main()
