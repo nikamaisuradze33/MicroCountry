@@ -5,9 +5,17 @@ from database.database import connection, initialize_database, transaction
 # Configuration
 START_DATE = datetime(1, 1, 1)
 
-# 60 simulated days per real day.
-# This means 1 real second = 1 simulated minute.
-SIMULATION_SPEED = 60
+# Simulation speed.
+#
+# advance_clock() multiplies elapsed real seconds by SIMULATION_SPEED, and
+# the result is added as simulated seconds. SIMULATION_SPEED therefore also
+# equals the number of simulated days per real day.
+#
+# Target: one real day = two simulated months. Calendar months vary in
+# length, so this uses the average Gregorian month (365.2425 / 12 days).
+AVERAGE_MONTH_DAYS = 365.2425 / 12.0
+SIMULATED_MONTHS_PER_REAL_DAY = 2
+SIMULATION_SPEED = SIMULATED_MONTHS_PER_REAL_DAY * AVERAGE_MONTH_DAYS
 
 
 def initialize_clock():

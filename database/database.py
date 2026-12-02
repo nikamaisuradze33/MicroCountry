@@ -27,6 +27,14 @@ CITIZEN_V01_COLUMNS = {
     "happiness",
 }
 
+# Columns added by the reproduction/mortality system (v0.2). Older
+# databases are upgraded with ALTER TABLE; existing rows are preserved.
+CITIZEN_LIFECYCLE_COLUMNS = {
+    "mother_id": "INTEGER REFERENCES citizens(id) ON DELETE SET NULL",
+    "father_id": "INTEGER REFERENCES citizens(id) ON DELETE SET NULL",
+    "death_date": "TEXT",
+}
+
 
 def get_connection():
     """Open a connection with foreign keys enforced and Row access enabled.
@@ -109,6 +117,29 @@ def _migrate_citizens_table(db):
     db.execute("DROP TABLE citizens")
 
 
+def _migrate_lifecycle_columns(db):
+    """Add reproduction/mortality columns to an existing citizens table.
+
+    Only missing columns are added, so this is safe to run on every start
+    and never rewrites or loses existing citizen rows.
+    """
+    tables = {
+        row[0]
+        for row in db.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        )
+    }
+    if "citizens" not in tables:
+        return
+
+    columns = _table_columns(db, "citizens")
+    for name, definition in CITIZEN_LIFECYCLE_COLUMNS.items():
+        if name not in columns:
+            db.execute(
+                f"ALTER TABLE citizens ADD COLUMN {name} {definition}"
+            )
+
+
 def initialize_database():
     """Create the database file, directories and missing tables/indexes.
 
@@ -121,6 +152,7 @@ def initialize_database():
 
     with connection() as db:
         _migrate_citizens_table(db)
+        _migrate_lifecycle_columns(db)
         db.executescript(schema)
 
     return DATABASE_PATH

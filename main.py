@@ -1,7 +1,5 @@
-from simulation.clock import (
-    initialize_clock,
-    get_simulation_date,
-)
+from simulation.clock import initialize_clock
+from simulation.engine import initialize_engine, tick
 from simulation.citizens import (
     PopulationExistsError,
     generate_population,
@@ -205,6 +203,7 @@ def regenerate_option():
 
 def main():
     initialize_clock()
+    initialize_engine()
 
     print("================================")
     print("       MICROCOUNTRY v0.1")
@@ -215,7 +214,7 @@ def main():
         choice = input("Choose an option: ").strip()
 
         if choice == "1":
-            simulation_date = get_simulation_date()
+            simulation_date = tick()
             print(
                 "Simulation date:",
                 simulation_date.strftime("%d %B %Y %H:%M:%S"),

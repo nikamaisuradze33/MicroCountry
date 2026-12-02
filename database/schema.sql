@@ -55,12 +55,49 @@ CREATE TABLE IF NOT EXISTS citizens (
     party_id INTEGER,
     is_alive INTEGER NOT NULL DEFAULT 1
         CHECK (is_alive IN (0, 1)),
+    mother_id INTEGER,
+    father_id INTEGER,
+    death_date TEXT,
     created_at TEXT NOT NULL
         DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
 
     FOREIGN KEY (party_id)
         REFERENCES parties(id)
+        ON DELETE SET NULL,
+    FOREIGN KEY (mother_id)
+        REFERENCES citizens(id)
+        ON DELETE SET NULL,
+    FOREIGN KEY (father_id)
+        REFERENCES citizens(id)
         ON DELETE SET NULL
+);
+
+-- Birth records (one row per newborn; child_id is unique)
+CREATE TABLE IF NOT EXISTS births (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    child_id INTEGER NOT NULL UNIQUE,
+    mother_id INTEGER,
+    father_id INTEGER,
+    simulation_date TEXT NOT NULL,
+
+    UNIQUE (mother_id, simulation_date),
+
+    FOREIGN KEY (child_id)
+        REFERENCES citizens(id)
+        ON DELETE CASCADE,
+    FOREIGN KEY (mother_id)
+        REFERENCES citizens(id)
+        ON DELETE SET NULL,
+    FOREIGN KEY (father_id)
+        REFERENCES citizens(id)
+        ON DELETE SET NULL
+);
+
+-- Engine checkpoint: the last simulated month fully processed
+CREATE TABLE IF NOT EXISTS engine_state (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    last_processed_date TEXT,
+    seed INTEGER NOT NULL
 );
 
 -- Historical events (append-only history; never overwritten)
@@ -92,6 +129,15 @@ ON citizens(education);
 
 CREATE INDEX IF NOT EXISTS idx_citizens_birth_date
 ON citizens(birth_date);
+
+CREATE INDEX IF NOT EXISTS idx_citizens_death_date
+ON citizens(death_date);
+
+CREATE INDEX IF NOT EXISTS idx_births_simulation_date
+ON births(simulation_date);
+
+CREATE INDEX IF NOT EXISTS idx_births_mother
+ON births(mother_id);
 
 CREATE INDEX IF NOT EXISTS idx_events_date
 ON events(simulation_date);
